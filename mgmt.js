@@ -681,8 +681,15 @@ function parseTemplate(XLSX, buf) {
     const ws = wb.Sheets[name];
     const last = ws['!ref'] ? XLSX.utils.decode_range(ws['!ref']).e.r + 1 : 0;
     const pre = [], post = []; let both = 0, bad = 0;
+    // Domain 1 (v2 template): totals in B/C are formulas over four criterion columns (F–I pre, M–P post).
+    // If the file was saved without calculated values, add the criteria up here instead.
+    const crit = /^\s*pre\s*:/i.test(String(cell(ws, 'F6') ?? ''));
+    const critSum = (r, cols) => { const v = cols.map(c => asNum(cell(ws, c + r))); return v.every(n => n !== null) ? v.reduce((p, q) => p + q, 0) : undefined; };
     for (let r = 7; r <= last; r++) {
-      const a = cell(ws, 'B' + r), b = cell(ws, 'C' + r), x = asNum(a), y = asNum(b);
+      let a = cell(ws, 'B' + r), b = cell(ws, 'C' + r);
+      if (crit && a === undefined) a = critSum(r, ['F', 'G', 'H', 'I']);
+      if (crit && b === undefined) b = critSum(r, ['M', 'N', 'O', 'P']);
+      const x = asNum(a), y = asNum(b);
       if (a !== undefined && a !== '' && x === null) bad++;
       if (b !== undefined && b !== '' && y === null) bad++;
       if (x !== null) pre.push(x); if (y !== null) post.push(y); if (x !== null && y !== null) both++;
